@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-fl-qwen3tts-offline"
+description = "Offline-ready, memory-guarded repackaging of ComfyUI-FL-Qwen3TTS with zero startup pip/network side effects and preflight RAM/VRAM OOM guards."
+version = "1.0.6"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/allenflux/comfyui-fl-qwen3tts-offline"
+Upstream = "https://github.com/filliptm/ComfyUI-FL-Qwen3TTS.git"
+
+[tool.comfy]
+PublisherId = "thirdparty"
+DisplayName = "ComfyUI-FL-Qwen3TTS (Offline)"
+Icon = ""
