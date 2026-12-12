@@ -11,6 +11,6 @@
     "@comfyorg/comfyui-frontend-types": "^1.35.4",
     "@types/node": "^22.10.1",
     "typescript": "^5.7.2",
-    "vite": "^6.3.5"
+    "vite": "^6.4.5"
   }
 }
