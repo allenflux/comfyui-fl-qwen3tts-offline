@@ -1,4 +1,4 @@
-# ComfyUI-FL-Qwen3TTS · 接线图册
+# FL Qwen3TTS · 接线图册
 
 [返回节点索引](../README.md#catalog)
 
@@ -21,15 +21,7 @@
 
 工作流标识 `FL_Qwen3TTS_AudioDecode`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Audio Decode"]
-    A["tokenizer · QWEN3TTS_TOKENIZER<br/>audio_codes · QWEN3TTS_AUDIO_CODES"] -->|必填| N
-    N -->|输出| Z["audio · AUDIO"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Audio Decode · 接线图](art/node-001.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -43,15 +35,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_AudioEncode`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Audio Encode"]
-    A["tokenizer · QWEN3TTS_TOKENIZER<br/>audio · AUDIO"] -->|必填| N
-    N -->|输出| Z["audio_codes · QWEN3TTS_AUDIO_CODES"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Audio Encode · 接线图](art/node-002.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -65,17 +49,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_CustomVoice`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Custom Voice"]
-    A["model · QWEN3TTS_MODEL<br/>text · STRING<br/>speaker · STRING<br/>language · COMBO<br/>另有 6 项"] -->|必填| N
-    B["instruct · STRING"] -->|可选| N
-    N -->|输出| Z["audio · AUDIO"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style B fill:#fef3c7,stroke:#d97706,color:#78350f
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Custom Voice · 接线图](art/node-003.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -98,15 +72,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_ModelLoader`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Model Loader"]
-    A["model_variant · COMBO<br/>device · COMBO<br/>dtype · COMBO<br/>attention · COMBO<br/>另有 1 项"] -->|必填| N
-    N -->|输出| Z["model · QWEN3TTS_MODEL"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Model Loader · 接线图](art/node-004.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -123,15 +89,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_TokenizerLoader`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Tokenizer Loader"]
-    A["tokenizer_version · COMBO<br/>device · COMBO<br/>force_reload · BOOLEAN"] -->|必填| N
-    N -->|输出| Z["tokenizer · QWEN3TTS_TOKENIZER"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Tokenizer Loader · 接线图](art/node-005.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -146,17 +104,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_Transcribe`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Transcribe"]
-    A["audio · AUDIO<br/>model · COMBO<br/>language · COMBO"] -->|必填| N
-    B["device · COMBO"] -->|可选| N
-    N -->|输出| Z["transcription · STRING"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style B fill:#fef3c7,stroke:#d97706,color:#78350f
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Transcribe · 接线图](art/node-006.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -172,17 +120,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_VoiceClone`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Voice Clone"]
-    A["model · QWEN3TTS_MODEL<br/>text · STRING<br/>ref_audio · AUDIO<br/>language · COMBO<br/>另有 7 项"] -->|必填| N
-    B["ref_text · STRING<br/>voice_clone_prompt · VOICE_CLONE_PROMPT"] -->|可选| N
-    N -->|输出| Z["audio · AUDIO"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style B fill:#fef3c7,stroke:#d97706,color:#78350f
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Voice Clone · 接线图](art/node-007.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -207,17 +145,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_VoiceClonePrompt`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Voice Clone Prompt"]
-    A["model · QWEN3TTS_MODEL<br/>ref_audio · AUDIO<br/>x_vector_only_mode · BOOLEAN"] -->|必填| N
-    B["ref_text · STRING"] -->|可选| N
-    N -->|输出| Z["voice_clone_prompt · VOICE_CLONE_PROMPT"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style B fill:#fef3c7,stroke:#d97706,color:#78350f
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Voice Clone Prompt · 接线图](art/node-008.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -233,15 +161,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_VoiceDesign`　·　菜单 `FL/Qwen3TTS`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Voice Design"]
-    A["model · QWEN3TTS_MODEL<br/>text · STRING<br/>voice_description · STRING<br/>language · COMBO<br/>另有 6 项"] -->|必填| N
-    N -->|输出| Z["audio · AUDIO"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Voice Design · 接线图](art/node-009.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
@@ -263,17 +183,7 @@ flowchart LR
 
 工作流标识 `FL_Qwen3TTS_TrainingUI`　·　菜单 `FL/Qwen3TTS/Training`
 
-```mermaid
-flowchart LR
-    N["FL Qwen3 TTS Training UI"]
-    A["model_name · COMBO<br/>tokenizer_name · COMBO<br/>audio_folder · STRING<br/>output_dir · STRING<br/>另有 3 项"] -->|必填| N
-    B["num_epochs · INT<br/>validate_every · INT<br/>learning_rate · FLOAT<br/>batch_size · INT<br/>另有 3 项"] -->|可选| N
-    N -->|输出| Z["checkpoint_path · STRING"]
-    style N fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
-    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
-    style B fill:#fef3c7,stroke:#d97706,color:#78350f
-    style Z fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-```
+![FL Qwen3 TTS Training UI · 接线图](art/node-010.svg)
 
 | 方向 | 端口或参数 | 数据类型 | 说明或取值 |
 |:---|:---|:---|:---|
