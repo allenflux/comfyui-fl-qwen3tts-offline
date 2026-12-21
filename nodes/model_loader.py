@@ -12,7 +12,7 @@ from ..modules.model_info import (
     get_dtype_options,
     get_attention_options,
 )
-from ..modules.loader import Qwen3TTSLoader
+from ..modules.loader import Qwen3TTSLoader, Qwen3TTSModelHandler
 
 logger = logging.getLogger("FL_Qwen3TTS")
 
@@ -60,6 +60,7 @@ class FL_Qwen3TTS_ModelLoader:
                 dtype=dtype,
                 attn_impl=attention,
                 force_reload=force_reload,
+                managed=True,
             )
 
             pbar.update(1)  # Step 2: Model loaded
@@ -71,6 +72,16 @@ class FL_Qwen3TTS_ModelLoader:
                 "dtype": dtype,
             }
 
+            import torch
+            from comfy.model_patcher import ModelPatcher
+
+            target = torch.device(device)
+            if target.type == "cuda" and target.index is None:
+                target = torch.device("cuda", torch.cuda.current_device())
+            if target.type != "cpu":
+                model_info["_patcher"] = ModelPatcher(
+                    Qwen3TTSModelHandler(model), target, torch.device("cpu")
+                )
             return (model_info,)
 
         except Exception as e:

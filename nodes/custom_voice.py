@@ -7,6 +7,7 @@ import logging
 
 from comfy.utils import ProgressBar
 
+from ..modules.inference import managed_inference
 from ..modules.model_info import LANGUAGES
 from ..modules.audio_utils import numpy_to_comfyui_audio, empty_audio
 
@@ -51,6 +52,7 @@ class FL_Qwen3TTS_CustomVoice:
             }
         }
 
+    @managed_inference
     def generate(self, model, text, speaker, language, top_k, top_p, temperature,
                  repetition_penalty, max_new_tokens, seed, instruct=None):
         if not model or "model" not in model:

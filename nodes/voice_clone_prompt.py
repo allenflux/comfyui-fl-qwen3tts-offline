@@ -6,6 +6,7 @@ import logging
 
 from comfy.utils import ProgressBar
 
+from ..modules.inference import managed_inference, move_prompt
 from ..modules.audio_utils import prepare_ref_audio
 
 logger = logging.getLogger("FL_Qwen3TTS")
@@ -32,6 +33,7 @@ class FL_Qwen3TTS_VoiceClonePrompt:
             }
         }
 
+    @managed_inference
     def create_prompt(self, model, ref_audio, x_vector_only_mode, ref_text=None):
         if not model or "model" not in model:
             raise ValueError("No model provided. Please connect a Model Loader node.")
@@ -72,7 +74,7 @@ class FL_Qwen3TTS_VoiceClonePrompt:
             logger.info("Voice clone prompt created successfully")
 
             return ({
-                "prompt": prompt,
+                "prompt": move_prompt(prompt, "cpu"),
                 "x_vector_only_mode": x_vector_only_mode,
                 "has_ref_text": ref_text_clean is not None,
             },)
