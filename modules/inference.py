@@ -3,16 +3,14 @@
 from dataclasses import replace
 from functools import wraps
 
-import torch
-
 
 def move_prompt(items, device):
     """Copy the prompt, keeping cached outputs independent of the next device."""
     return [
         replace(
             item,
-            ref_code=None if item.ref_code is None else item.ref_code.detach().to(device),
-            ref_spk_embedding=item.ref_spk_embedding.detach().to(device),
+            ref_code=None if item.ref_code is None else item.ref_code.detach().to(device, copy=True),
+            ref_spk_embedding=item.ref_spk_embedding.detach().to(device, copy=True),
         )
         for item in items
     ]
@@ -41,10 +39,18 @@ def managed_inference(fn):
             return fn(self, model, *args, **kwargs)
         finally:
             # A transfer may fail before the manager records the new model.
-            if patcher in mm.loaded_models():
-                mm.unload_model_and_clones(patcher, all_devices=True)
-            else:
-                patcher.model.cpu()
-            _set_device(tts, patcher.offload_device)
+            try:
+                if patcher in mm.loaded_models():
+                    mm.unload_model_and_clones(patcher, all_devices=True)
+                else:
+                    # A raw .cpu() leaves stale ModelPatcher bookkeeping after a partial load.
+                    patcher.detach()
+            finally:
+                # A per-generation tensor in the talker is not a registered buffer.
+                talker = getattr(tts.model, "talker", None)
+                for name in ("rope_deltas", "_progress_callback", "_max_new_tokens"):
+                    if hasattr(talker, name):
+                        setattr(talker, name, None)
+                _set_device(tts, patcher.offload_device)
 
     return run

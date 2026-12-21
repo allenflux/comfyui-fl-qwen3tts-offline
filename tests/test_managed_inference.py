@@ -41,6 +41,55 @@ class TinyTTS:
 
 
 class InferenceTest(unittest.TestCase):
+    def test_same_device_prompt_does_not_alias_cached_tensors(self):
+        with patch.dict(sys.modules, {
+            "_tts": package("_tts", ROOT),
+            "_tts.modules": package("_tts.modules", ROOT / "modules"),
+        }):
+            move_prompt = importlib.import_module("_tts.modules.inference").move_prompt
+        item = Prompt(torch.ones(2), torch.ones(2, requires_grad=True))
+        copied, = move_prompt([item], "cpu")
+        copied.ref_code.zero_()
+        copied.ref_spk_embedding.zero_()
+        self.assertTrue(item.ref_code.all() and item.ref_spk_embedding.all())
+        self.assertFalse(copied.ref_spk_embedding.requires_grad)
+
+    def test_partial_transfer_and_cancel_clear_patcher_and_talker(self):
+        from comfy.model_patcher import ModelPatcher
+        with patch.dict(sys.modules, {
+            "_tts": package("_tts", ROOT),
+            "_tts.modules": package("_tts.modules", ROOT / "modules"),
+        }):
+            managed = importlib.import_module("_tts.modules.inference").managed_inference
+            handler = importlib.import_module("_tts.modules.loader").Qwen3TTSModelHandler
+        before = mm.loaded_models()
+        tts = TinyTTS()
+        tts.model.talker = SimpleNamespace(rope_deltas=None)
+        cpu = torch.device("cpu")
+        patcher = ModelPatcher(handler(tts), cpu, cpu)
+        info = {"model": tts, "_patcher": patcher}
+
+        @managed
+        def run(_self, model):
+            self.assertIn(patcher, mm.loaded_models())
+            tts.model.talker.rope_deltas = torch.ones(1)
+            tts.model.talker._progress_callback = Mock()
+            raise mm.InterruptProcessingException()
+
+        def partial(*args, **kwargs):
+            patcher.model.model_loaded_weight_memory = 256
+            raise RuntimeError("partial transfer")
+
+        with patch.object(mm, "load_models_gpu", side_effect=partial):
+            with self.assertRaisesRegex(RuntimeError, "partial transfer"):
+                run(None, info)
+        self.assertEqual(patcher.loaded_size(), 0)
+        with self.assertRaises(mm.InterruptProcessingException):
+            run(None, info)
+        self.assertIsNone(tts.model.talker.rope_deltas)
+        self.assertIsNone(tts.model.talker._progress_callback)
+        self.assertEqual(mm.loaded_models(), before)
+
     def test_training_and_managed_caches_are_independent(self):
         factory = Mock(side_effect=lambda path, **kwargs: TinyTTS())
         with patch.dict(sys.modules, {

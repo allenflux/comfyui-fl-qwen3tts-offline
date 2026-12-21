@@ -50,6 +50,14 @@
 
 从参考录音构建音色提示，为同一个角色合成多句台词时，只需更换文本。也可以用文字描述音色，试听不同声音设计的效果。
 
+## 离线包的模型管理 · 1.1.1
+
+推理模型和语音编解码器由 ComfyUI 统一装卸，提示词张量在 CPU 缓存。训练路径独立。12 Hz 路径支持离线环境中的 Transformers 5。
+
+12 Hz 的 VoiceDesign 支持本地模型。25 Hz、训练及读取远程音频有各自的依赖。
+
+[PR #2](https://github.com/allenflux/comfyui-fl-qwen3tts-offline/pull/2)
+
 <a name="install"></a>
 
 ## 安装
@@ -57,12 +65,12 @@
 先安装 [ComfyUI](https://github.com/Comfy-Org/ComfyUI) 和 `comfy-cli`，将 CLI 指向提供此版本的 Registry。
 
 ```bash
-comfy node install comfyui-fl-qwen3tts-offline@1.1.0 --mode local --no-deps --exit-on-fail
+comfy node install comfyui-fl-qwen3tts-offline@1.1.1 --mode local --no-deps --exit-on-fail
 ```
 
 `--no-deps` 会跳过依赖安装，运行时使用镜像和包中已有的依赖。重启 ComfyUI 后，双击画布搜索 `FL Qwen3 TTS Voice Clone`。
 
-参考环境为 Linux x86_64、Python 3.12 和 ComfyUI 0.48.1。
+参考环境为 Linux x86_64、Python 3.12 和 ComfyUI 0.49.0。
 
 ---
 

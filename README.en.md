@@ -53,6 +53,14 @@ Start with [FL Qwen3 TTS Voice Clone Prompt](docs-en/ports-01.md#node-8).
 3. Enter the new dialogue.
 4. Synthesize the character’s speech.
 
+## Model management in the offline package · 1.1.1
+
+ComfyUI manages inference weights and the speech codec together. Prompt tensors stay on the CPU between calls. Training keeps a separate cache. The offline build adapts the 12 Hz inference path for Transformers 5.
+
+VoiceDesign supports local 12 Hz checkpoints. The 25 Hz codec, training and remote audio each have separate requirements.
+
+[PR #2](https://github.com/allenflux/comfyui-fl-qwen3tts-offline/pull/2)
+
 <a name="install"></a>
 
 ## Installation
@@ -60,12 +68,12 @@ Start with [FL Qwen3 TTS Voice Clone Prompt](docs-en/ports-01.md#node-8).
 Install [ComfyUI](https://github.com/Comfy-Org/ComfyUI) and `comfy-cli`, then configure the CLI to use the registry that hosts this version.
 
 ```bash
-comfy node install comfyui-fl-qwen3tts-offline@1.1.0 --mode local --no-deps --exit-on-fail
+comfy node install comfyui-fl-qwen3tts-offline@1.1.1 --mode local --no-deps --exit-on-fail
 ```
 
 `--no-deps` skips dependency installation. The package uses the libraries in the image and the bundle. Restart ComfyUI, double-click the canvas and search for `FL Qwen3 TTS Voice Clone`.
 
-Reference environment · Linux x86_64 · Python 3.12 · ComfyUI 0.48.1
+Reference environment · Linux x86_64 · Python 3.12 · ComfyUI 0.49.0
 
 ---
 
