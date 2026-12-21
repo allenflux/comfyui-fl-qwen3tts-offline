@@ -7,6 +7,7 @@ import logging
 
 from comfy.utils import ProgressBar
 
+from ..modules.inference import managed_inference, move_prompt
 from ..modules.model_info import LANGUAGES
 from ..modules.audio_utils import (
     numpy_to_comfyui_audio,
@@ -57,6 +58,7 @@ class FL_Qwen3TTS_VoiceClone:
             }
         }
 
+    @managed_inference
     def generate(self, model, text, ref_audio, language, x_vector_only_mode,
                  top_k, top_p, temperature, repetition_penalty, max_new_tokens, seed,
                  ref_text=None, voice_clone_prompt=None):
@@ -113,7 +115,7 @@ class FL_Qwen3TTS_VoiceClone:
                 wavs, sr = tts_model.generate_voice_clone(
                     text=text,
                     language=language,
-                    voice_clone_prompt=voice_clone_prompt["prompt"],
+                    voice_clone_prompt=move_prompt(voice_clone_prompt["prompt"], tts_model.device),
                     progress_callback=progress_callback,
                     **generate_config,
                 )

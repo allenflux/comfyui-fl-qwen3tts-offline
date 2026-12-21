@@ -18,6 +18,7 @@ _om = _load_offline_mem_helper()
 
 import os
 import gc
+from weakref import WeakValueDictionary
 import torch
 import logging
 from pathlib import Path
@@ -38,6 +39,8 @@ logger = logging.getLogger("FL_Qwen3TTS")
 # Global cache for loaded models
 LOADED_MODELS_CACHE: Dict[str, Any] = {}
 LOADED_TOKENIZERS_CACHE: Dict[str, Any] = {}
+# Graph outputs control the CPU model lifetime. Do not share placement with training.
+_INFERENCE_MODELS = WeakValueDictionary()
 
 
 def get_qwen3tts_models_dir() -> Path:
@@ -54,20 +57,12 @@ def get_qwen3tts_models_dir() -> Path:
 
 
 class Qwen3TTSModelHandler(torch.nn.Module):
-    """
-    A lightweight handler for a Qwen3TTS model that ComfyUI's ModelPatcher can manage.
-    """
+    """Register both module trees, including the non-Module tokenizer wrapper."""
 
-    def __init__(self, model_name: str, model: Any):
+    def __init__(self, tts):
         super().__init__()
-        self.model_name = model_name
-        self.tts_model = model
-        # Estimate size (~1.7B params in bf16 -> ~3.4GB + buffers)
-        self.size = int(4.0 * (1024**3))
-
-    def forward(self, *args, **kwargs):
-        """Passthrough to the underlying model."""
-        return self.tts_model(*args, **kwargs)
+        self.tts = tts.model
+        self.codec = tts.model.speech_tokenizer.model
 
 
 class Qwen3TTSLoader:
@@ -80,6 +75,7 @@ class Qwen3TTSLoader:
         dtype: str = "bfloat16",
         attn_impl: str = "sdpa",
         force_reload: bool = False,
+        managed: bool = False,
     ) -> Any:
         """
         Load a Qwen3-TTS model, downloading if necessary.
@@ -90,15 +86,17 @@ class Qwen3TTSLoader:
             dtype: Data type for model weights
             attn_impl: Attention implementation to use
             force_reload: Force reload even if cached
+            managed: Stage inference weights on CPU for placement by ComfyUI.
 
         Returns:
             Loaded Qwen3TTSModel instance
         """
         cache_key = f"{model_name}_{device}_{dtype}_{attn_impl}"
 
-        if not force_reload and cache_key in LOADED_MODELS_CACHE:
+        cache = _INFERENCE_MODELS if managed else LOADED_MODELS_CACHE
+        if not force_reload and cache_key in cache:
             logger.info(f"Using cached Qwen3-TTS model: {model_name}")
-            return LOADED_MODELS_CACHE[cache_key]
+            return cache[cache_key]
 
         # Get model info
         model_info = AVAILABLE_QWEN3TTS_MODELS.get(model_name)
@@ -150,13 +148,13 @@ class Qwen3TTSLoader:
 
         model = _om.guarded_hf_call(Qwen3TTSModel.from_pretrained, 
             model_path,
-            device_map=device,
+            device_map="cpu" if managed else device,
             dtype=torch_dtype,
             attn_implementation=attn_impl,
         )
 
         # Cache the model
-        LOADED_MODELS_CACHE[cache_key] = model
+        cache[cache_key] = model
         logger.info(f"Model '{model_name}' loaded successfully")
 
         return model
@@ -164,9 +162,10 @@ class Qwen3TTSLoader:
     @staticmethod
     def unload_model(model_name: str):
         """Unload a model from cache."""
-        keys_to_remove = [k for k in LOADED_MODELS_CACHE if k.startswith(model_name)]
-        for key in keys_to_remove:
-            del LOADED_MODELS_CACHE[key]
+        for cache in (LOADED_MODELS_CACHE, _INFERENCE_MODELS):
+            for key in list(cache):
+                if key.startswith(model_name):
+                    cache.pop(key, None)
         gc.collect()
         if torch.cuda.is_available():
             _om.guarded_cuda_empty_cache()
