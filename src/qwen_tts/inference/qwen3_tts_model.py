@@ -34,9 +34,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlparse
 
-import librosa
+from .._audio import resample
 import numpy as np
-import soundfile as sf
 import torch
 from transformers import AutoConfig, AutoModel, AutoProcessor
 
@@ -123,6 +122,11 @@ class Qwen3TTSModel:
         AutoModel.register(Qwen3TTSConfig, Qwen3TTSForConditionalGeneration)
         AutoProcessor.register(Qwen3TTSConfig, Qwen3TTSProcessor)
 
+        # CPU is already the default. Avoid requiring Accelerate just to stage a model.
+        if kwargs.get("device_map") == "cpu":
+            from transformers.utils import is_accelerate_available
+            if not is_accelerate_available():
+                kwargs.pop("device_map")
         model = _om.guarded_hf_call(AutoModel.from_pretrained, pretrained_model_name_or_path, **kwargs)
         if not isinstance(model, Qwen3TTSForConditionalGeneration):
             raise TypeError(
@@ -220,15 +224,21 @@ class Qwen3TTSModel:
 
     def _load_audio_to_np(self, x: str) -> Tuple[np.ndarray, int]:
         if self._is_url(x):
-            with urllib.request.urlopen(x) as resp:
-                audio_bytes = resp.read()
+            from ._safe_net import bounded_urlopen_read
+            audio_bytes = bounded_urlopen_read(
+                x, timeout=20, total_timeout=90, max_bytes=128 * 1024 * 1024,
+                validate_ssrf=True, allow_env_vars=("QWEN3TTS_ALLOWED_URL_HOSTS",), block_private=True,
+            )
             with io.BytesIO(audio_bytes) as f:
+                import soundfile as sf
                 audio, sr = sf.read(f, dtype="float32", always_2d=False)
         elif self._is_probably_base64(x):
             wav_bytes = self._decode_base64_to_wav_bytes(x)
             with io.BytesIO(wav_bytes) as f:
+                import soundfile as sf
                 audio, sr = sf.read(f, dtype="float32", always_2d=False)
         else:
+            import librosa
             audio, sr = librosa.load(x, sr=None, mono=True)
 
         if audio.ndim > 1:
@@ -453,7 +463,7 @@ class Qwen3TTSModel:
 
             wav_resample = wav
             if sr != self.model.speaker_encoder_sample_rate:
-                wav_resample = librosa.resample(y=wav_resample.astype(np.float32), 
+                wav_resample = resample(y=wav_resample.astype(np.float32), 
                                            orig_sr=int(sr), 
                                            target_sr=self.model.speaker_encoder_sample_rate)
 

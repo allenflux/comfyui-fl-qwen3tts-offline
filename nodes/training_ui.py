@@ -122,7 +122,7 @@ class FL_Qwen3TTS_TrainingUI:
 
     @classmethod
     def INPUT_TYPES(cls):
-        default_output = os.path.join(folder_paths.output_directory, "qwen3tts_finetune")
+        default_output = "qwen3tts_finetune"
 
         # Get available model and tokenizer names for dropdowns
         model_names = list(AVAILABLE_QWEN3TTS_MODELS.keys())
@@ -196,7 +196,15 @@ class FL_Qwen3TTS_TrainingUI:
         if not audio_folder or not os.path.isdir(audio_folder):
             raise ValueError(f"Audio folder not found: {audio_folder}")
 
-        # Setup output directory
+        # Resolve relative workflow values under the configured ComfyUI output root.
+        configured_output = Path(folder_paths.get_output_directory()).resolve()
+        selected_output = (configured_output / (output_dir or "qwen3tts_finetune")).resolve()
+        if not selected_output.is_relative_to(configured_output):
+            raise ValueError(
+                f"[FL_Qwen3TTS_TrainingUI] output_dir 必须在 ComfyUI 输出目录 {configured_output} 下。"
+                "例如填写 qwen3tts_finetune。"
+            )
+        output_dir = str(selected_output)
         os.makedirs(output_dir, exist_ok=True)
 
         # Send initial status

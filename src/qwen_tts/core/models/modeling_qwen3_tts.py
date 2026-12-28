@@ -36,21 +36,19 @@ from typing import Callable, Optional
 import huggingface_hub
 import torch
 from huggingface_hub import snapshot_download
-from librosa.filters import mel as librosa_mel_fn
+from ..._audio import mel as librosa_mel_fn
 from torch import nn
 from torch.nn import functional as F
 from transformers.activations import ACT2FN
 from transformers.cache_utils import Cache, DynamicCache
 from transformers.generation import GenerationMixin
 from transformers.integrations import use_kernel_forward_from_hub
-from transformers.masking_utils import (create_causal_mask,
-                                        create_sliding_window_causal_mask)
+from .._transformers_compat import create_causal_mask, create_sliding_window_causal_mask, rope_initializer
 from transformers.modeling_flash_attention_utils import FlashAttentionKwargs
 from transformers.modeling_layers import GradientCheckpointingLayer
 from transformers.modeling_outputs import (BaseModelOutputWithPast,
                                            CausalLMOutputWithPast, ModelOutput)
-from transformers.modeling_rope_utils import (ROPE_INIT_FUNCTIONS,
-                                              dynamic_rope_update)
+from transformers.modeling_rope_utils import dynamic_rope_update
 from transformers.modeling_utils import (ALL_ATTENTION_FUNCTIONS,
                                          PreTrainedModel)
 from transformers.processing_utils import Unpack
@@ -550,7 +548,7 @@ class Qwen3TTSTalkerRotaryEmbedding(nn.Module):
         self.original_max_seq_len = config.max_position_embeddings
 
         self.config = config
-        self.rope_init_fn = ROPE_INIT_FUNCTIONS[self.rope_type]
+        self.rope_init_fn = rope_initializer(self.rope_type)
 
         inv_freq, self.attention_scaling = self.rope_init_fn(self.config, device)
         self.register_buffer("inv_freq", inv_freq, persistent=False)
@@ -585,7 +583,7 @@ class Qwen3TTSRotaryEmbedding(nn.Module):
         self.original_max_seq_len = config.max_position_embeddings
 
         self.config = config
-        self.rope_init_fn = ROPE_INIT_FUNCTIONS[self.rope_type]
+        self.rope_init_fn = rope_initializer(self.rope_type)
 
         inv_freq, self.attention_scaling = self.rope_init_fn(self.config, device)
         self.register_buffer("inv_freq", inv_freq, persistent=False)
@@ -848,7 +846,10 @@ class Qwen3TTSTalkerCodePredictorOutputWithPast(ModelOutput):
 
     loss: Optional[torch.FloatTensor] = None
     logits: torch.FloatTensor = None
-    past_key_values: Optional[list[torch.FloatTensor]] = None
+    if "cache" in BaseModelOutputWithPast.__dataclass_fields__:
+        cache: Optional[Cache] = None
+    else:
+        past_key_values: Optional[list[torch.FloatTensor]] = None
     hidden_states: Optional[tuple[torch.FloatTensor]] = None
     attentions: Optional[tuple[torch.FloatTensor]] = None
     generation_steps: Optional[int] = None
@@ -1033,7 +1034,7 @@ class Qwen3TTSTalkerCodePredictorModel(Qwen3TTSPreTrainedModel):
 
     def __init__(self, config: Qwen3TTSTalkerCodePredictorConfig, embedding_dim: int):
         super().__init__(config)
-        self.padding_idx = config.pad_token_id
+        self.padding_idx = getattr(config, "pad_token_id", None)
         self.vocab_size = config.vocab_size
         self.layers = nn.ModuleList(
             [Qwen3TTSDecoderLayer(config, layer_idx) for layer_idx in range(config.num_hidden_layers)]
@@ -1288,6 +1289,7 @@ class Qwen3TTSTalkerCodePredictorModelForConditionalGeneration(Qwen3TTSPreTraine
             output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
         )
 
+        past_key_values = kwargs.pop("cache", past_key_values)
         # Prefill stage
         if inputs_embeds is not None and inputs_embeds.shape[1] > 1:
             generation_steps = inputs_embeds.shape[1] - 2  # hidden & layer 0
@@ -1351,7 +1353,10 @@ class Qwen3TTSTalkerOutputWithPast(ModelOutput):
 
     loss: Optional[torch.FloatTensor] = None
     logits: Optional[torch.FloatTensor] = None
-    past_key_values: Optional[list[torch.FloatTensor]] = None
+    if "cache" in BaseModelOutputWithPast.__dataclass_fields__:
+        cache: Optional[Cache] = None
+    else:
+        past_key_values: Optional[list[torch.FloatTensor]] = None
     hidden_states: Optional[tuple[torch.FloatTensor]] = None
     attentions: Optional[tuple[torch.FloatTensor]] = None
     past_hidden: Optional[torch.FloatTensor] = None
@@ -1445,7 +1450,7 @@ class Qwen3TTSTalkerModel(Qwen3TTSTalkerTextPreTrainedModel):
 
     def __init__(self, config):
         super().__init__(config)
-        self.padding_idx = config.pad_token_id
+        self.padding_idx = getattr(config, "pad_token_id", None)
         self.vocab_size = config.vocab_size
         self.layers = nn.ModuleList(
             [Qwen3TTSTalkerDecoderLayer(config, layer_idx) for layer_idx in range(config.num_hidden_layers)]
@@ -1676,6 +1681,11 @@ class Qwen3TTSTalkerForConditionalGeneration(Qwen3TTSTalkerTextPreTrainedModel, 
             config.vocab_size]` or -100 (see `input_ids` docstring). Tokens with indices set to `-100` are ignored
             (masked), the loss is only computed for the tokens with labels in `[0, ..., config.vocab_size]`.
         ```"""
+        past_key_values = kwargs.pop("cache", past_key_values)
+        if cache_position is None and past_key_values is not None:
+            tokens = inputs_embeds if inputs_embeds is not None else input_ids
+            start = past_key_values.get_seq_length()
+            cache_position = torch.arange(start, start + tokens.shape[1], device=tokens.device)
         # Prefill
         if inputs_embeds is not None and inputs_embeds.shape[1] > 1:
             generation_step = -1
@@ -1921,19 +1931,34 @@ class Qwen3TTSForConditionalGeneration(Qwen3TTSPreTrainedModel, GenerationMixin)
             force_download=kwargs.pop("force_download", False),
             proxies=kwargs.pop("proxies", None),
             resume_download=kwargs.pop("resume_download", None),
-            local_files_only=kwargs.pop("local_files_only", False),
+            local_files_only=local_files_only,
             token=kwargs.pop("use_auth_token", None),
             revision=kwargs.pop("revision", None),
         )
         if speech_tokenizer_path is None:
             raise ValueError(f"""{pretrained_model_name_or_path}/{speech_tokenizer_path} not exists""")
         speech_tokenizer_dir = os.path.dirname(speech_tokenizer_path)
-        speech_tokenizer = _om.guarded_hf_call(Qwen3TTSTokenizer.from_pretrained, 
+        # The codec starts a new AutoModel load. Forwarding the parent dispatch
+        # flags would pass _from_auto twice to AutoConfig on Transformers 5.
+        codec_kwargs = {key: value for key, value in kwargs.items() if not key.startswith("_")}
+        speech_tokenizer = _om.guarded_hf_call(
+            Qwen3TTSTokenizer.from_pretrained,
             speech_tokenizer_dir,
             *model_args,
-            **kwargs,
+            **codec_kwargs,
         )
         model.load_speech_tokenizer(speech_tokenizer)
+
+        # Transformers' meta loader materializes non-persistent buffers with
+        # empty_like. Recompute the bundled RoPE tables after loading, before
+        # the first forward pass, including the separately held speech codec.
+        for network in (model, speech_tokenizer.model):
+            for layer in network.modules():
+                if hasattr(layer, "rope_init_fn") and hasattr(layer, "inv_freq"):
+                    frequencies, scaling = layer.rope_init_fn(layer.config, layer.inv_freq.device)
+                    layer.inv_freq = frequencies
+                    layer.original_inv_freq = frequencies
+                    layer.attention_scaling = scaling
 
         generate_config_path = cached_file(
             pretrained_model_name_or_path,
@@ -1943,7 +1968,7 @@ class Qwen3TTSForConditionalGeneration(Qwen3TTSPreTrainedModel, GenerationMixin)
             force_download=kwargs.pop("force_download", False),
             proxies=kwargs.pop("proxies", None),
             resume_download=kwargs.pop("resume_download", None),
-            local_files_only=kwargs.pop("local_files_only", False),
+            local_files_only=local_files_only,
             token=kwargs.pop("use_auth_token", None),
             revision=kwargs.pop("revision", None),
         )

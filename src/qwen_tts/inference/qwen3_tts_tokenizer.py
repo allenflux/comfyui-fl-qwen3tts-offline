@@ -33,9 +33,8 @@ import urllib.request
 from typing import List, Optional, Tuple, Union
 from urllib.parse import urlparse
 
-import librosa
+from .._audio import resample
 import numpy as np
-import soundfile as sf
 import torch
 from torch.nn.utils.rnn import pad_sequence
 from transformers import AutoConfig, AutoFeatureExtractor, AutoModel
@@ -160,22 +159,28 @@ class Qwen3TTSTokenizer:
                 1-D float32 waveform at target_sr.
         """
         if self._is_url(x):
-            with urllib.request.urlopen(x) as resp:
-                audio_bytes = resp.read()
+            from ._safe_net import bounded_urlopen_read
+            audio_bytes = bounded_urlopen_read(
+                x, timeout=20, total_timeout=90, max_bytes=128 * 1024 * 1024,
+                validate_ssrf=True, allow_env_vars=("QWEN3TTS_ALLOWED_URL_HOSTS",), block_private=True,
+            )
             with io.BytesIO(audio_bytes) as f:
+                import soundfile as sf
                 audio, sr = sf.read(f, dtype="float32", always_2d=False)
         elif self._is_probably_base64(x):
             wav_bytes = self._decode_base64_to_wav_bytes(x)
             with io.BytesIO(wav_bytes) as f:
+                import soundfile as sf
                 audio, sr = sf.read(f, dtype="float32", always_2d=False)
         else:
+            import librosa
             audio, sr = librosa.load(x, sr=None, mono=True)
 
         if audio.ndim > 1:
             audio = np.mean(audio, axis=-1)
 
         if sr != target_sr:
-            audio = librosa.resample(y=audio, orig_sr=sr, target_sr=target_sr)
+            audio = resample(y=audio, orig_sr=sr, target_sr=target_sr)
 
         return audio.astype(np.float32)
 
@@ -223,7 +228,7 @@ class Qwen3TTSTokenizer:
             if a.ndim > 1:
                 a = np.mean(a, axis=-1)
             if int(sr) != target_sr:
-                a = librosa.resample(y=a.astype(np.float32), orig_sr=int(sr), target_sr=target_sr)
+                a = resample(y=a.astype(np.float32), orig_sr=int(sr), target_sr=target_sr)
             out.append(a.astype(np.float32))
         return out
 

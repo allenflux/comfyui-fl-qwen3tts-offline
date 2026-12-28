@@ -143,6 +143,17 @@ class Qwen3TTSLoader:
         logger.info(f"Loading Qwen3-TTS model: {model_name}")
         logger.info(f"  Device: {device}, Dtype: {dtype}, Attention: {attn_impl}")
 
+        if managed:
+            # Budget the two local weight sets before staging either one.
+            weights = []
+            for directory in (Path(model_path), Path(model_path) / "speech_tokenizer"):
+                files = list(directory.glob("*.safetensors")) or list(directory.glob("*.bin"))
+                weights.extend(file.stat().st_size for file in files if file.is_file())
+            if weights:
+                output_scale = 2 if torch_dtype == torch.float32 else 1
+                _om.check_allocation(sum(weights) * output_scale + max(weights), "cpu",
+                                     "Qwen3-TTS synthesis and speech tokenizer staging")
+
         # Import and load the model
         from qwen_tts import Qwen3TTSModel
 

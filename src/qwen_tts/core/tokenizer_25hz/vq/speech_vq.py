@@ -15,13 +15,11 @@
 # limitations under the License.
 import torch
 import operator
-import onnxruntime
 
 import torch.nn as nn
 import torch.nn.functional as F
-import torchaudio.compliance.kaldi as kaldi
 
-from librosa.filters import mel as librosa_mel_fn
+from ...._audio import mel as librosa_mel_fn
 from itertools import accumulate
 from typing import List
 from torch import Tensor
@@ -122,6 +120,7 @@ class MelSpectrogramFeatures(nn.Module):
 class XVectorExtractor(nn.Module):
     def __init__(self, audio_codec_with_xvector):
         super().__init__()
+        import onnxruntime
         option = onnxruntime.SessionOptions()
         option.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_ENABLE_ALL
         option.intra_op_num_threads = 1
@@ -142,6 +141,7 @@ class XVectorExtractor(nn.Module):
     def extract_code(self, audio):
         with torch.no_grad():
             norm_audio = peak_normalize(audio).unsqueeze(0)
+            import torchaudio.compliance.kaldi as kaldi
             feat = kaldi.fbank(norm_audio,
                             num_mel_bins=80,
                             dither=0,
